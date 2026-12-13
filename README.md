@@ -145,6 +145,25 @@ failures, with age/warnings in the result. Config/cache writes use atomic replac
 config updates are locked; corrupt config is reported without overwriting it, corrupt
 cache is ignored. Do not edit the config concurrently with a running command.
 
+## Agent skill
+
+The portable [dmi-cli agent skill](skills/dmi-cli/SKILL.md) teaches compatible agents
+how to choose commands, interpret weather data and coverage, and use the CLI safely.
+It assumes `dmi` is already installed on PATH; no API key is required.
+
+Copy the entire `skills/dmi-cli` directory (including `references/`) into your agent's
+skills directory. For Pi and agents supporting the `.agents/skills` convention, run
+from this checkout:
+
+```sh
+mkdir -p ~/.agents/skills
+cp -R skills/dmi-cli ~/.agents/skills/
+```
+
+For project-only use, copy it into that project's `.agents/skills/` instead. Review
+an existing skill before replacing it. Restart/reload your agent after installation;
+in Pi, use `/reload` and invoke `/skill:dmi-cli` to load it explicitly.
+
 ## SDK and development
 
 See [DMI.Core usage and semantics](src/DMI.Core/README.md). Core targets .NET 10 and
