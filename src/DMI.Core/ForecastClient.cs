@@ -7,7 +7,9 @@ using DMI.Core.Weather;
 
 namespace DMI.Core;
 
-public sealed class ForecastClient(HttpClient http, DmiClientOptions? options = null)
+/// <summary>Legacy DMI run-based forecast client, retained for SDK compatibility.
+/// The CLI uses <see cref="OpenMeteoForecastClient"/> instead.</summary>
+public sealed partial class ForecastClient(HttpClient http, DmiClientOptions? options = null)
 {
     private const string Collection = "v1/forecastedr/collections/harmonie_dini_sf";
     private readonly DmiTransport transport = new(http, options);
@@ -66,10 +68,17 @@ public sealed class ForecastClient(HttpClient http, DmiClientOptions? options = 
         );
     }
 
-    public async Task<ForecastWeather> GetTemperatureAsync(
+    public Task<ForecastWeather> GetTemperatureAsync(
         Coordinate coordinate,
         DateOnly day,
         CancellationToken cancellationToken = default
+    ) => GetPinnedAsync(coordinate, day, WeatherMetrics.Temperature, cancellationToken);
+
+    private async Task<ForecastWeather> GetPinnedAsync(
+        Coordinate coordinate,
+        DateOnly day,
+        WeatherMetrics metrics,
+        CancellationToken cancellationToken
     )
     {
         // An expired run restarts the entire operation, never only one parameter.
@@ -91,22 +100,34 @@ public sealed class ForecastClient(HttpClient http, DmiClientOptions? options = 
                     );
                 var metadata = await GetInstanceAsync(run.Id, cancellationToken);
                 var parameters = Wire.Parse(() => metadata.GetProperty("parameter_names"));
-                var names = new[]
-                {
-                    "temperature-2m",
-                    "temperature-2m-minimum",
-                    "temperature-2m-maximum",
-                };
+                var names = ForecastFields
+                    .Where(f => metrics.HasFlag(f.Metric) && f.UnavailableReason is null)
+                    .Select(f => f.Parameter)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray();
                 foreach (var name in names)
                     if (
                         !Wire.Parse(() =>
                             parameters.TryGetProperty(name, out var p)
-                            && p.GetProperty("unit").GetProperty("symbol").Text("value") == "K"
+                            && p.GetProperty("unit").GetProperty("symbol").Text("value")
+                                == ForecastUnit(name)
                         )
                     )
                         throw new DmiApiException(
-                            "Forecast 2 m temperature parameters with verified Kelvin units are unavailable."
+                            $"Forecast parameter {name} with verified units {ForecastUnit(name)} is unavailable."
                         );
+                if (names.Length == 0)
+                    return new(
+                        run,
+                        coordinate,
+                        null,
+                        [],
+                        EvaluateDay(day, [], run.Initialization),
+                        transport.Options.TimeProvider.GetUtcNow(),
+                        [
+                            "Requested products are blocked by source-contract verification; no point query issued.",
+                        ]
+                    );
                 var start = WeatherDates.Midnight(day);
                 var end = WeatherDates.Midnight(day.AddDays(1));
                 var requestStart = start > run.Initialization ? start : run.Initialization;
@@ -157,9 +178,15 @@ public sealed class ForecastClient(HttpClient http, DmiClientOptions? options = 
                         samples.Add(
                             new(
                                 instant,
-                                Celsius(names[0]),
-                                Celsius(names[1]),
-                                Celsius(names[2]),
+                                metrics.HasFlag(WeatherMetrics.Temperature)
+                                    ? Celsius("temperature-2m")
+                                    : null,
+                                metrics.HasFlag(WeatherMetrics.Temperature)
+                                    ? Celsius("temperature-2m-minimum")
+                                    : null,
+                                metrics.HasFlag(WeatherMetrics.Temperature)
+                                    ? Celsius("temperature-2m-maximum")
+                                    : null,
                                 sourceTime,
                                 p.Clone()
                             )
@@ -173,7 +200,7 @@ public sealed class ForecastClient(HttpClient http, DmiClientOptions? options = 
                         samples.OrderBy(x => x.Time).ToArray(),
                         result,
                         transport.Options.TimeProvider.GetUtcNow(),
-                        result.Complete
+                        !metrics.HasFlag(WeatherMetrics.Temperature) || result.Complete
                             ? []
                             :
                             [

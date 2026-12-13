@@ -37,24 +37,13 @@ public sealed class TemperatureService(ClimateClient climate, TimeProvider? time
         foreach (var candidate in candidates)
         {
             evaluated++;
-            var records = new List<ClimateValue>();
-            foreach (var parameter in ClimateParameters)
-            await foreach (
-                var value in climate.GetDailyValuesAsync(
-                    candidate.Id,
-                    parameter,
-                    WeatherDates.Midnight(from).AddDays(-1),
-                    WeatherDates.Midnight(to.AddDays(1)).AddDays(1),
-                    cancellationToken
-                )
-            )
-                if (
-                    value.StationId == candidate.Id
-                    && value.Parameter == parameter
-                    && WeatherDates.LocalDate(value.From) >= from
-                    && WeatherDates.LocalDate(value.From) <= to
-                )
-                    records.Add(value);
+            var records = await climate.GetDailyRecordsAsync(
+                candidate.Id,
+                ClimateParameters,
+                from,
+                to,
+                cancellationToken
+            );
             var result = Join(candidate, from, to, records, clock.GetUtcNow());
             if (best == null || Score(result) > Score(best))
                 best = result;
@@ -86,11 +75,7 @@ public sealed class TemperatureService(ClimateClient climate, TimeProvider? time
         DateTimeOffset retrievedAt
     )
     {
-        var records = values
-            .DistinctBy(v => v.Id + "|" + v.Metadata.GetRawText())
-            .Where(v => v.StationId == station.Id)
-            .GroupBy(v => WeatherDates.LocalDate(v.From))
-            .ToDictionary(g => g.Key, g => g.ToArray());
+        var records = ClimateRecords.ByDate(station.Id, values);
         var days = new List<DailyTemperature>();
         var warnings = new HashSet<string>();
         for (var date = from; date <= to; date = date.AddDays(1))

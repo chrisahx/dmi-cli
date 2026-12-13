@@ -18,6 +18,7 @@ public sealed record CacheDurations
     public TimeSpan Climate { get; init; } = TimeSpan.FromDays(1);
     public TimeSpan ForecastDiscovery { get; init; } = TimeSpan.FromMinutes(3);
     public TimeSpan PinnedForecast { get; init; } = TimeSpan.FromDays(7);
+    public TimeSpan OpenMeteoForecast { get; init; } = TimeSpan.FromMinutes(15);
     public TimeSpan Observations { get; init; } = TimeSpan.FromMinutes(1);
 }
 
@@ -50,7 +51,9 @@ public sealed class ResponseCache(
     private readonly CacheDurations ttl = durations ?? new();
 
     private TimeSpan Ttl(Uri uri) =>
-        uri.AbsolutePath.Contains("/station/items") ? ttl.Stations
+        uri.Host == "api.open-meteo.com" && uri.AbsolutePath == "/v1/forecast"
+            ? ttl.OpenMeteoForecast
+        : uri.AbsolutePath.Contains("/station/items") ? ttl.Stations
         : uri.AbsolutePath.Contains("climateData") ? ttl.Climate
         : uri.AbsolutePath.Contains("/position") ? ttl.PinnedForecast
         : uri.AbsolutePath.Contains("forecastedr") ? ttl.ForecastDiscovery
@@ -157,6 +160,8 @@ public sealed class ResponseCache(
 
     private static bool ValidJson(string body, Uri uri)
     {
+        if (uri.Host == "api.open-meteo.com" && uri.AbsolutePath == "/v1/forecast")
+            return DMI.Core.OpenMeteoForecastClient.IsValidResponse(body, uri);
         try
         {
             using var doc = JsonDocument.Parse(body);

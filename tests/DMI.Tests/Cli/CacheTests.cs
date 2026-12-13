@@ -93,4 +93,38 @@ public class CacheTests
         using var recovered = await http.GetAsync(url);
         Assert.Equal(2, handler.Calls);
     }
+
+    [Fact]
+    public async Task ExpandedForecastDoesNotReuseTemperatureOnlyPointCache()
+    {
+        using var directory = new TemporaryDirectory();
+        using var handler = new FakeHttp(
+            (r, _) =>
+                FakeHttp.Json(
+                    r.RequestUri!.AbsolutePath.EndsWith("/instances")
+                        ? FakeHttp.Fixture("forecast-instances")
+                    : r.RequestUri.AbsolutePath.EndsWith("/position") ? "{\"features\":[]}"
+                    : FakeHttp.Fixture("weather/forecast-instance")
+                )
+        );
+        using var cache = new ResponseCache(directory.Path, handler);
+        using var http = new HttpClient(cache);
+        var client = new DMI.Core.ForecastClient(http);
+        await client.GetTemperatureAsync(new(55, 12), new(2026, 12, 14));
+        await client.GetWeatherAsync(
+            new(55, 12),
+            new(2026, 12, 14),
+            DMI.Core.Models.WeatherMetrics.Temperature | DMI.Core.Models.WeatherMetrics.Humidity
+        );
+        await client.GetWeatherAsync(
+            new(55, 12),
+            new(2026, 12, 14),
+            DMI.Core.Models.WeatherMetrics.Temperature | DMI.Core.Models.WeatherMetrics.Humidity
+        );
+        var points = handler.Uris.Where(x => x.AbsolutePath.EndsWith("/position")).ToArray();
+        Assert.Equal(2, points.Length);
+        Assert.NotEqual(points[0].Query, points[1].Query);
+        Assert.Contains("relative-humidity-2m", Uri.UnescapeDataString(points[1].Query));
+        Assert.All(points, x => Assert.Contains("2026-12-13T030000Z", x.AbsolutePath));
+    }
 }

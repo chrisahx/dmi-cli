@@ -1,3 +1,12 @@
+# Weather data notices
+
+Forecasts: Open-Meteo — https://open-meteo.com/ — CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Derived exports identify unit conversions
+and hourly-sample humidity statistics. Free API access is non-commercial only, subject
+to https://open-meteo.com/en/terms; the data license does not override access terms.
+DMI history/observations: https://opendataapi.dmi.dk — CC BY 4.0.
+Software licensing is separate from weather data licensing and API access terms.
+
 # Adapted tooling
 
 Release workflows, release/archive helper, installer and Python test patterns are adapted

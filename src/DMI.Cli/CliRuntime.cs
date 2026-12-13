@@ -10,7 +10,7 @@ using DMI.Core.Weather;
 
 namespace DMI.Cli;
 
-public sealed class CliRuntime(
+public sealed partial class CliRuntime(
     HttpClient http,
     LocalStore store,
     string cacheDirectory,
@@ -214,12 +214,36 @@ public sealed class CliRuntime(
 
     private static void ValidateWeather(string command, WeatherSettings s)
     {
+        if (command is "history" or "forecast" or "stations")
+            _ = WeatherFields.ParseMetrics(s.Metrics);
+        if (
+            s.Metrics != null
+            && (
+                command is not ("history" or "forecast" or "stations")
+                || command == "stations" && s.Source == "observations"
+            )
+        )
+            throw new ArgumentException(
+                "--metrics requires history, forecast or climate stations."
+            );
         if (s.Refresh && s.NoCache || s.NoCache && s.AllowStale)
             throw new ArgumentException("--no-cache conflicts with --refresh/--allow-stale.");
         if (s.Station != null && string.IsNullOrWhiteSpace(s.Station))
             throw new ArgumentException("--station must not be blank.");
         if (s.StaleAfter <= 0)
             throw new ArgumentException("--stale-after must be positive.");
+        if (s.Days != null && command != "forecast")
+            throw new ArgumentException("--days requires forecast.");
+        if (
+            command == "forecast"
+            && (
+                (s.Today ? 1 : 0) + (s.Tomorrow ? 1 : 0) + (s.Days.HasValue ? 1 : 0) > 1
+                || s.Days is < 1 or > 7
+            )
+        )
+            throw new ArgumentException(
+                "Choose at most one of --today, --tomorrow or --days (1–7)."
+            );
         if (s.Daily && s.Hourly)
             throw new ArgumentException("--daily and --hourly are mutually exclusive.");
         if (command != "forecast" && (s.Daily || s.Hourly || s.Tomorrow))
@@ -267,155 +291,19 @@ public sealed class CliRuntime(
         var clientOptions = new DMI.Core.Http.DmiClientOptions { TimeProvider = clock };
         var climate = new ClimateClient(http, clientOptions);
         var observations = new ObservationClient(http, clientOptions);
-        if (command == "history")
-        {
-            var range = WeatherDates.Resolve(
-                now,
-                s.Date,
-                s.Year,
-                s.LastYear,
-                s.LastDays,
-                s.From,
-                s.To
-            );
-            var result = await new TemperatureService(climate, clock).GetHistoryAsync(
-                range.From,
-                range.To,
-                location.Coordinate,
-                location.Station,
-                ct
-            );
-            const string method =
-                "Official DMI daily min/max/mean joined by Copenhagen local date; average of available DMI daily means.";
-            var usable =
-                result.Summary.MinimumCoverage.Reported
-                    + result.Summary.MaximumCoverage.Reported
-                    + result.Summary.MeanCoverage.Reported
-                > 0;
-            var rows = s.Summary
-                ? null
-                : result.Days.Select(d =>
-                    ProvenanceRow(
-                        CommandOutput.Row(
-                            ("date", d.Date),
-                            ("station_id", d.StationId),
-                            ("minimum", d.Minimum),
-                            ("maximum", d.Maximum),
-                            ("mean", d.Mean),
-                            (
-                                "source_records",
-                                JsonSerializer.Serialize(d.Records, CommandOutput.JsonOptions)
-                            ),
-                            (
-                                "station_segments",
-                                JsonSerializer.Serialize(
-                                    d.StationSegments,
-                                    CommandOutput.JsonOptions
-                                )
-                            )
-                        ),
-                        "climate",
-                        d.StationId,
-                        method,
-                        result.RetrievedAt,
-                        result.Summary.Complete ? "complete" : "partial"
-                    )
-                );
-            return await output.DataAsync(
-                s.Summary ? (object)result.Summary : result,
-                Meta(
-                    "climate",
-                    result.Station,
-                    range: new { range.From, range.To },
-                    coverage: result.Summary,
-                    method: method
-                ),
-                result.Warnings.Concat(CacheWarnings()),
-                rows,
-                !usable || s.RequireComplete && !result.Summary.Complete ? 3 : 0,
-                ct
-            );
-        }
         if (command == "forecast")
-        {
-            if (s.Today == s.Tomorrow)
-                throw new ArgumentException("Choose exactly one of --today or --tomorrow.");
-            var day = s.Today ? today : today.AddDays(1);
-            var result = await new ForecastClient(http, clientOptions).GetTemperatureAsync(
-                location.Coordinate!,
-                day,
+            return await OpenMeteoAsync(s, location.Coordinate!, today, ct);
+        if (command == "history")
+            return await ExpandedWeatherAsync(
+                command,
+                s,
+                climate,
+                clientOptions,
+                location,
+                now,
+                today,
                 ct
             );
-            var rows = s.Daily
-                ? new[]
-                {
-                    ProvenanceRow(
-                        CommandOutput.Row(
-                            ("date", day),
-                            ("minimum", result.Day.Minimum),
-                            ("maximum", result.Day.Maximum),
-                            ("expected_intervals", result.Day.ExpectedIntervals),
-                            ("reported_intervals", result.Day.ReportedIntervals),
-                            ("model_initialization", result.Run.Initialization),
-                            ("requested_latitude", result.RequestedCoordinate.Latitude),
-                            ("requested_longitude", result.RequestedCoordinate.Longitude),
-                            ("grid_latitude", result.GridCoordinate?.Latitude),
-                            ("grid_longitude", result.GridCoordinate?.Longitude)
-                        ),
-                        "forecast",
-                        result.Run.Id,
-                        result.Day.Method,
-                        result.RetrievedAt,
-                        result.Day.Complete ? "complete" : "partial"
-                    ),
-                }
-                : result
-                    .Samples.Select(x =>
-                        ProvenanceRow(
-                            CommandOutput.Row(
-                                ("valid_time", x.Time),
-                                ("temperature", x.Temperature),
-                                ("preceding_hour_minimum", x.Minimum),
-                                ("preceding_hour_maximum", x.Maximum),
-                                ("model_initialization", result.Run.Initialization),
-                                ("requested_latitude", result.RequestedCoordinate.Latitude),
-                                ("requested_longitude", result.RequestedCoordinate.Longitude),
-                                ("grid_latitude", result.GridCoordinate?.Latitude),
-                                ("grid_longitude", result.GridCoordinate?.Longitude)
-                            ),
-                            "forecast",
-                            result.Run.Id,
-                            result.Day.Method,
-                            result.RetrievedAt,
-                            result.Day.Complete ? "complete" : "partial"
-                        )
-                    )
-                    .ToArray();
-            return await output.DataAsync(
-                result,
-                Meta(
-                    "forecast",
-                    new
-                    {
-                        result.Run,
-                        result.RequestedCoordinate,
-                        result.GridCoordinate,
-                    },
-                    new { date = day },
-                    result.Day,
-                    result.Day.Method
-                ),
-                result.Warnings.Concat(CacheWarnings()),
-                rows,
-                result.Samples.All(x =>
-                    x.Temperature == null && x.Minimum == null && x.Maximum == null
-                )
-                || s.RequireComplete && !result.Day.Complete
-                    ? 3
-                    : 0,
-                ct
-            );
-        }
         DateTimeOffset from = now,
             to = now;
         if (command == "stations")
@@ -444,17 +332,64 @@ public sealed class CliRuntime(
             await foreach (var station in observations.GetStationsAsync(ct))
                 catalog.Add(station);
         }
-        var candidates = StationSelection.Candidates(
-            catalog,
-            climateSource ? TemperatureService.ClimateParameters : ["temp_dry"],
-            from,
-            to,
-            location.Coordinate,
-            location.Station
-        );
+        var candidates = climateSource
+            ? HistoricalWeatherService.Candidates(
+                catalog,
+                WeatherFields.ParseMetrics(s.Metrics),
+                WeatherDates.LocalDate(from),
+                WeatherDates.LocalDate(to),
+                location.Coordinate,
+                location.Station
+            )
+            : StationSelection.Candidates(
+                catalog,
+                ["temp_dry"],
+                from,
+                to,
+                location.Coordinate,
+                location.Station
+            );
         if (command == "stations")
             return await output.DataAsync(
-                candidates,
+                climateSource
+                    ? candidates.Select(c => new
+                    {
+                        c.Id,
+                        c.Segments,
+                        c.DistanceKm,
+                        c.Reason,
+                        support = WeatherFields
+                            .Historical.Where(f =>
+                                WeatherFields.ParseMetrics(s.Metrics).HasFlag(f.Metric)
+                            )
+                            .GroupBy(f => f.Metric.ToString().ToLowerInvariant())
+                            .ToDictionary(
+                                g => g.Key,
+                                g => new
+                                {
+                                    advertised = g.Where(f =>
+                                            c.Segments.Any(segment =>
+                                                segment.Parameters.Contains(f.Parameter)
+                                            )
+                                        )
+                                        .Select(f => f.Parameter)
+                                        .ToArray(),
+                                    unavailable = g.Where(f =>
+                                            f.UnavailableReason is not null
+                                            || !c.Segments.Any(segment =>
+                                                segment.Parameters.Contains(f.Parameter)
+                                            )
+                                        )
+                                        .ToDictionary(
+                                            f => f.Name,
+                                            f =>
+                                                f.UnavailableReason
+                                                ?? "Not advertised by station metadata."
+                                        ),
+                                }
+                            ),
+                    })
+                    : (object)candidates,
                 Meta("stations", range: new { from, to }),
                 CacheWarnings(),
                 exitCode: candidates.Count == 0 ? 3 : 0,

@@ -112,18 +112,20 @@ public class CliTests
             (await Run(["location", "default", "home", "--json"], http, directory.Path)).Code
         );
         var history = await Run(
-            ["history", "--date", "2025-01-04", "--json", "--require-complete"],
+            [
+                "history",
+                "--date",
+                "2025-01-04",
+                "--metrics",
+                "temperature",
+                "--json",
+                "--require-complete",
+            ],
             http,
             directory.Path
         );
         Assert.Equal(0, history.Code);
-        Assert.True(
-            history
-                .Json.GetProperty("data")
-                .GetProperty("summary")
-                .GetProperty("complete")
-                .GetBoolean()
-        );
+        Assert.True(history.Json.GetProperty("data").GetProperty("complete").GetBoolean());
         Assert.Equal(
             "DMI Open Data",
             history.Json.GetProperty("meta").GetProperty("source").GetString()

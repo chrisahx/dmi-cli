@@ -10,7 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/DMI.Core/DMI.Core.csproj" /><ProjectReference Include="../../src/DMI.Cli/DMI.Cli.csproj" /><Using Include="Xunit" /><None
-      Include="Fixtures/*.json"
+      Include="Fixtures/**/*.json"
       CopyToOutputDirectory="PreserveNewest"
     />
   </ItemGroup>

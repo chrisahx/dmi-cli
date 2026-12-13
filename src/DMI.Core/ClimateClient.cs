@@ -8,6 +8,37 @@ public sealed class ClimateClient(HttpClient http, DmiClientOptions? options = n
 {
     private readonly DmiTransport transport = new(http, options);
 
+    // Shared temperature/expanded orchestration: sequential parameter requests, padded source
+    // windows and the existing Copenhagen source-day label. Public raw queries stay unchanged.
+    internal async Task<IReadOnlyList<ClimateValue>> GetDailyRecordsAsync(
+        string stationId,
+        IEnumerable<string> parameters,
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken
+    )
+    {
+        var records = new List<ClimateValue>();
+        foreach (var parameter in parameters.Distinct(StringComparer.Ordinal))
+        await foreach (
+            var row in GetDailyValuesAsync(
+                stationId,
+                parameter,
+                Weather.WeatherDates.Midnight(from).AddDays(-1),
+                Weather.WeatherDates.Midnight(to.AddDays(1)).AddDays(1),
+                cancellationToken
+            )
+        )
+            if (
+                row.StationId == stationId
+                && row.Parameter == parameter
+                && Weather.WeatherDates.LocalDate(row.From) >= from
+                && Weather.WeatherDates.LocalDate(row.From) <= to
+            )
+                records.Add(row);
+        return records;
+    }
+
     public async IAsyncEnumerable<Station> GetStationsAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default
     )

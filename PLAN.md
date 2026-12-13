@@ -1,5 +1,9 @@
 # DMI SDK and standalone weather CLI implementation plan
 
+> CLI forecast sections (including run discovery, hourly default, cache policy and
+> forecast release gates) are superseded by [OPEN-METEO-FORECAST-PLAN.md](docs/OPEN-METEO-FORECAST-PLAN.md).
+> Legacy Core DMI ForecastClient remains supported. Historical/observation plans are unchanged.
+
 ## 1. Goals and scope
 
 Build two independently usable deliverables:

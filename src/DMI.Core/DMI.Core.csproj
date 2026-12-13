@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <PackageId>DMI.Core</PackageId><Version>0.1.0</Version>
-    <Description>Independent typed clients and temperature weather services for DMI Open Data.</Description>
+    <Description>Independent typed weather clients for DMI Open Data and Open-Meteo forecasts.</Description>
     <Authors>chrisahx</Authors><RepositoryUrl>https://github.com/chrisahx/dmi-cli</RepositoryUrl>
     <RepositoryType>git</RepositoryType><PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile><GenerateDocumentationFile>true</GenerateDocumentationFile>

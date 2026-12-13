@@ -1,5 +1,13 @@
 # Historical and forecast weather fields — implementation plan
 
+Implementation evidence and exact schema: [WEATHER-FIELD-CONTRACTS.md](WEATHER-FIELD-CONTRACTS.md).
+Verified historical fields and forecast sampled wind/humidity are implemented, including
+selectors, explicit field states, schema 2.0 and compatible temperature SDK APIs.
+Forecast precipitation/gust intervals and daily maximum humidity remain blocked by the
+verification gates; forecast sunshine is explicitly unsupported. See
+[VERIFICATION.md](VERIFICATION.md) for completed local checks and remaining live/native
+release acceptance. The phases below are not a claim that those remaining gates passed.
+
 ## 1. Objective and scope
 
 Extend both `history` and `forecast` beyond temperature with:

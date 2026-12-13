@@ -59,14 +59,17 @@ public class ExportTests
         );
         var json = JsonSerializer.Deserialize<JsonElement>(stdout.ToString());
         Assert.Equal(expected, code);
-        Assert.False(
-            json.GetProperty("data").GetProperty("summary").GetProperty("complete").GetBoolean()
-        );
+        Assert.False(json.GetProperty("data").GetProperty("complete").GetBoolean());
         Assert.NotEmpty(json.GetProperty("warnings").EnumerateArray());
         Assert.Equal("", stderr.ToString());
         Assert.Equal(
             JsonValueKind.Null,
-            json.GetProperty("data").GetProperty("days")[0].GetProperty("minimum").ValueKind
+            json.GetProperty("data")
+                .GetProperty("days")[0]
+                .GetProperty("fields")
+                .GetProperty("temperature_min_c")
+                .GetProperty("value")
+                .ValueKind
         );
     }
 

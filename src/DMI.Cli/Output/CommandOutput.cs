@@ -80,6 +80,26 @@ public sealed class CommandOutput(TextWriter stdout, TextWriter stderr, IAnsiCon
             foreach (var warning in notices)
                 await stderr.WriteLineAsync(warning);
         }
+        else if (
+            JsonSerializer.SerializeToElement(meta, JsonOptions) is var forecastMeta
+            && forecastMeta.TryGetProperty("schemaVersion", out var forecastVersion)
+            && forecastVersion.GetString() == "3.0"
+        )
+        {
+            WriteOpenMeteoTable(items, forecastMeta);
+            foreach (var warning in notices)
+                await stderr.WriteLineAsync(warning);
+        }
+        else if (
+            JsonSerializer.SerializeToElement(meta, JsonOptions) is var weatherMeta
+            && weatherMeta.TryGetProperty("schemaVersion", out var version)
+            && version.GetString() == "2.0"
+        )
+        {
+            WriteWeatherTables(items, weatherMeta);
+            foreach (var warning in notices)
+                await stderr.WriteLineAsync(warning);
+        }
         else
         {
             var table = new Table().Border(TableBorder.Simple);
@@ -133,6 +153,270 @@ public sealed class CommandOutput(TextWriter stdout, TextWriter stderr, IAnsiCon
                 await stderr.WriteLineAsync(warning);
         }
         return exitCode;
+    }
+
+    private void WriteOpenMeteoTable(IReadOnlyDictionary<string, object?>[] items, JsonElement meta)
+    {
+        var hourly = meta.GetProperty("view").GetString() == "hourly";
+        var fields = meta.GetProperty("fields");
+        var table = new Table().Border(TableBorder.Simple);
+        table.AddColumn(hourly ? "Local time (offset)" : "Date");
+        table.AddColumn("Conditions");
+        var temperature = fields.TryGetProperty(
+            hourly ? "temperature_c" : "temperature_min_c",
+            out _
+        );
+        var rain = fields.TryGetProperty("precipitation_mm", out _);
+        var wind = fields.TryGetProperty("wind_direction_deg", out _);
+        if (temperature)
+        {
+            table.AddColumn(hourly ? "Temp °C" : "Low / high °C");
+            if (hourly)
+                table.AddColumn("Feels °C");
+        }
+        if (rain)
+            table.AddColumn(hourly ? "Rain mm / %" : "Rain mm / max %");
+        if (wind)
+            table.AddColumn("Wind / gust m/s");
+        foreach (var row in items)
+        {
+            string Number(string key, string format = "0.0") =>
+                row.GetValueOrDefault(key) is double value
+                    ? value.ToString(format, CultureInfo.InvariantCulture)
+                    : "—";
+            var cells = new List<string>
+            {
+                hourly && row.GetValueOrDefault("local_time") is DateTimeOffset time
+                    ? time.ToString("MM-dd HH:mm zzz", CultureInfo.InvariantCulture)
+                    : Cell(row.GetValueOrDefault("date")),
+                Cell(row.GetValueOrDefault("conditions")),
+            };
+            if (temperature)
+            {
+                cells.Add(
+                    hourly
+                        ? Number("temperature_c")
+                        : Number("temperature_min_c") + " / " + Number("temperature_max_c")
+                );
+                if (hourly)
+                    cells.Add(Number("temperature_feels_like_c"));
+            }
+            if (rain)
+                cells.Add(
+                    Number("precipitation_mm")
+                        + " / "
+                        + Number(
+                            hourly
+                                ? "precipitation_probability_pct"
+                                : "precipitation_probability_max_pct",
+                            "0"
+                        )
+                        + "%"
+                );
+            if (wind)
+            {
+                var direction = row.GetValueOrDefault("wind_direction_deg") is double degrees
+                    ? new[] { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }[
+                        (int)Math.Floor(((degrees % 360 + 360) % 360 + 22.5) / 45) % 8
+                    ]
+                    : "—";
+                cells.Add(
+                    direction
+                        + " "
+                        + Number(hourly ? "wind_speed_ms" : "wind_speed_max_ms")
+                        + " / "
+                        + Number(hourly ? "wind_gust_ms" : "wind_gust_max_ms")
+                );
+            }
+            table.AddRow(cells.Select(x => new Text(x)).ToArray());
+        }
+        console.Write(table);
+        foreach (var group in new[] { "humidity", "sunshine" })
+        {
+            var secondary = fields
+                .EnumerateObject()
+                .Where(f => f.Name.StartsWith(group + "_", StringComparison.Ordinal))
+                .ToArray();
+            if (secondary.Length == 0)
+                continue;
+            console.Write(
+                new Text(
+                    group
+                        + (
+                            group == "humidity" && !hourly
+                                ? " detail (statistics of available hourly samples):\n"
+                                : " detail:\n"
+                        )
+                )
+            );
+            foreach (var row in items)
+                console.Write(
+                    new Text(
+                        Cell(row.GetValueOrDefault(hourly ? "local_time" : "date"))
+                            + ": "
+                            + string.Join(
+                                "; ",
+                                secondary.Select(f =>
+                                    f.Name
+                                    + "="
+                                    + (
+                                        row.GetValueOrDefault(f.Name) is double n
+                                            ? n.ToString("0.0", CultureInfo.InvariantCulture)
+                                            : "unavailable"
+                                    )
+                                    + " "
+                                    + f.Value.GetProperty("unit").GetString()
+                                )
+                            )
+                            + "\n"
+                    )
+                );
+        }
+        console.Write(
+            new Text(
+                "Open-Meteo — https://open-meteo.com/ — CC BY 4.0; Europe/Copenhagen.\nProvider forecast, not observations. Rain max % = maximum hourly probability. Full detail/units in JSON/CSV.\n"
+            )
+        );
+    }
+
+    private void WriteWeatherTables(IReadOnlyDictionary<string, object?>[] items, JsonElement meta)
+    {
+        var definitions = meta.GetProperty("fields").EnumerateObject().ToArray();
+        if (items.Any(x => x.ContainsKey("field")))
+        {
+            foreach (var item in items)
+            {
+                string Value(string key) => Cell(item.GetValueOrDefault(key));
+                console.Write(
+                    new Text(
+                        $"{Value("field")}: {Value("value")} {Value("unit")} — {Value("status")}; {Value("usable")}/{Value("expected")} usable, {Value("reported")} reported.\n"
+                            + $"  {Value("method")}\n"
+                    )
+                );
+                if (item.GetValueOrDefault("lowest") is not null)
+                    console.Write(
+                        new Text($"  Lowest: {Value("lowest")} ({Value("lowest_dates")})\n")
+                    );
+                if (item.GetValueOrDefault("highest") is not null)
+                    console.Write(
+                        new Text($"  Highest: {Value("highest")} ({Value("highest_dates")})\n")
+                    );
+                if (!string.IsNullOrEmpty(Value("reason")))
+                    console.Write(new Text($"  {Value("reason")}\n"));
+            }
+        }
+        foreach (
+            var group in items.Any(x => x.ContainsKey("field"))
+                ? Array.Empty<string>()
+                : new[] { "temperature", "precipitation", "wind", "humidity", "sunshine" }
+        )
+        {
+            var fields = definitions
+                .Where(x => x.Name.StartsWith(group + "_", StringComparison.Ordinal))
+                .ToArray();
+            if (fields.Length == 0)
+                continue;
+            console.Write(new Text(group + Environment.NewLine));
+            var table = new Table().Border(TableBorder.Simple);
+            var selectors = new[] { "date", "station_id", "valid_time" }
+                .Where(k => items.Any(x => x.ContainsKey(k)))
+                .ToArray();
+            foreach (var selector in selectors)
+                table.AddColumn(new TableColumn(new Text(selector)));
+            foreach (var field in fields)
+                table.AddColumn(
+                    new TableColumn(
+                        new Text(
+                            field.Name + " (" + field.Value.GetProperty("unit").GetString() + ")"
+                        )
+                    )
+                );
+            foreach (var item in items)
+            {
+                if (
+                    item.TryGetValue("field", out var summaryField)
+                    && !fields.Any(f => f.Name == summaryField?.ToString())
+                )
+                    continue;
+                var cells = selectors
+                    .Select(k => new Text(Cell(item.GetValueOrDefault(k))))
+                    .ToList();
+                foreach (var field in fields)
+                {
+                    var status = item.GetValueOrDefault(field.Name + "_status")?.ToString();
+                    var value = Cell(item.GetValueOrDefault(field.Name));
+                    cells.Add(
+                        new Text(
+                            status switch
+                            {
+                                "Unsupported" => "unsupported",
+                                "Missing" => "missing",
+                                "Partial" => value.Length > 0 ? value + " (partial)" : "partial",
+                                _ => value,
+                            }
+                        )
+                    );
+                }
+                table.AddRow(cells.ToArray());
+            }
+            console.Write(table);
+            foreach (var field in fields)
+            {
+                console.Write(
+                    new Text(
+                        field.Name
+                            + ": "
+                            + field.Value.GetProperty("method").GetString()
+                            + Environment.NewLine
+                    )
+                );
+                var detail = meta.GetProperty("coverage")
+                    .GetProperty(field.Name)
+                    .GetProperty("reason");
+                if (
+                    detail.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrEmpty(detail.GetString())
+                )
+                    console.Write(new Text("  " + detail.GetString() + Environment.NewLine));
+            }
+        }
+        var identity = meta.GetProperty("sourceIdentity");
+        var name =
+            identity.TryGetProperty("id", out var id) ? id.GetString()
+            : identity.TryGetProperty("run", out var run) ? run.GetProperty("id").GetString()
+            : "unknown";
+        var distance =
+            identity.TryGetProperty("distanceKm", out var km)
+            && km.ValueKind == JsonValueKind.Number
+                ? $"; {km.GetDouble():F1} km"
+                : "";
+        var coverage = meta.GetProperty("coverage");
+        var requested = definitions.Select(f => coverage.GetProperty(f.Name)).ToArray();
+        var usable = requested.Sum(f => f.GetProperty("coverage").GetProperty("usable").GetInt32());
+        var reported = requested.Sum(f =>
+            f.GetProperty("coverage").GetProperty("reported").GetInt32()
+        );
+        var expected = requested.Sum(f =>
+            f.GetProperty("coverage").GetProperty("expected").GetInt32()
+        );
+        var complete = requested.Count(f => f.GetProperty("status").GetString() == "Complete");
+        var gridText =
+            identity.TryGetProperty("gridCoordinate", out var grid)
+            && grid.ValueKind == JsonValueKind.Object
+                ? $"; grid {grid.GetProperty("latitude").GetDouble():F4},{grid.GetProperty("longitude").GetDouble():F4}"
+                : "";
+        var selection = identity.TryGetProperty("reason", out var reason)
+            ? reason.GetString() + Environment.NewLine
+            : "";
+        console.Write(
+            new Text(
+                $"{meta.GetProperty("product").GetString()}: {name}{distance}{gridText}; Europe/Copenhagen.\n"
+                    + $"Coverage: {complete}/{requested.Length} complete fields; {usable}/{expected} usable values, {reported} reported.\n"
+                    + selection
+                    + "Unsupported ≠ missing ≠ zero; partial totals are not complete totals. Full provenance in JSON/CSV.\n"
+                    + $"{Attribution.Source} — {Attribution.SourceUrl} — {Attribution.License}\n"
+            )
+        );
     }
 
     private static System.Text.Json.Nodes.JsonNode CompactMetadata(JsonElement element)

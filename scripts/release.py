@@ -160,6 +160,23 @@ def smoke(executable, version):
         weather = json.loads(run("now", "--station", "06180", "--json"))
         if weather["data"]["value"] != 12.5 or weather["meta"]["timezone"] != "Europe/Copenhagen":
             raise ValueError("Fixture-backed weather query failed.")
+        seed("/v2/climateData/collections/station/items", {"limit": "1000"}, {"features": [{
+            "geometry": {"coordinates": [12, 55]}, "properties": {
+                "stationId": "06188", "name": "Offline precipitation", "parameterId": ["acc_precip"]
+            }}]})
+        seed("/v2/climateData/collections/stationValue/items", {
+            "stationId": "06188", "parameterId": "acc_precip", "timeResolution": "day",
+            "datetime": "2025-01-02T23:00:00.0000000+00:00/2025-01-05T23:00:00.0000000+00:00",
+            "limit": "1000"
+        }, {"features": [{"id": "precipitation", "properties": {
+            "stationId": "06188", "parameterId": "acc_precip", "value": 0.5, "validity": True,
+            "from": "2025-01-04T00:00:00.001+01:00", "to": "2025-01-05T00:00:00+01:00"
+        }}]})
+        expanded = json.loads(run("history", "--station", "06188", "--date", "2025-01-04",
+                                  "--metrics", "precipitation", "--require-complete", "--json"))
+        if (expanded["meta"]["schemaVersion"] != "2.0"
+                or expanded["data"]["days"][0]["fields"]["precipitation_mm"]["value"] != 0.5):
+            raise ValueError(f"Expanded fixture-backed weather query failed: schema={expanded['meta']['schemaVersion']}, precipitation={expanded['data']['days'][0]['fields']['precipitation_mm']['value']}")
 
 
 def verify_cli_assets(directory, tag):
