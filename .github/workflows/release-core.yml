@@ -1,0 +1,87 @@
+name: Release Core SDK package
+
+on:
+  push:
+    tags: ['core-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-core-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Validate version and license
+        run: |
+          set -euo pipefail
+          version=$(python3 scripts/release.py version "$RELEASE_TAG" --component core)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          test -s LICENSE || { echo 'Add the repository LICENSE before publishing.' >&2; exit 1; }
+      - run: dotnet test -c Release --filter "Category!=Live"
+      - name: Pack Core and verify an independent consumer
+        run: |
+          bash scripts/smoke-core.sh "$VERSION" "$PWD/dist/core"
+          python3 scripts/release.py checksums dist/core
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dmi-core-release
+          path: dist/core/*
+          if-no-files-found: error
+
+  nuget:
+    if: vars.PUBLISH_CORE_TO_NUGET == 'true'
+    needs: package
+    runs-on: ubuntu-24.04
+    environment: nuget
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v7
+        with:
+          name: dmi-core-release
+          path: dist/core
+      - name: Push to NuGet.org (requires package ownership and protected environment approval)
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          test -n "$NUGET_API_KEY" || { echo 'Configure the nuget environment API key.' >&2; exit 1; }
+          dotnet nuget push 'dist/core/*.nupkg' --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
+
+  release:
+    needs: package
+    runs-on: ubuntu-24.04
+    environment: github-release
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: dmi-core-release
+          path: dist/core
+      - name: Publish Core release without changing the latest CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          flags=(--verify-tag --generate-notes --latest=false --title "DMI.Core ${RELEASE_TAG#core-v}")
+          version="${RELEASE_TAG#core-v}"
+          if [[ "$version" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$RELEASE_TAG" dist/core/*.nupkg dist/core/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" "${flags[@]}"

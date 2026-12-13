@@ -1,0 +1,405 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 271.62775,
+        "temperature-2m-maximum": 271.9804,
+        "temperature-2m-minimum": 271.6271,
+        "step": "2026-12-13T23:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 271.53857,
+        "temperature-2m-maximum": 271.62134,
+        "temperature-2m-minimum": 271.48804,
+        "step": "2026-12-14T00:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 271.3618,
+        "temperature-2m-maximum": 271.54745,
+        "temperature-2m-minimum": 271.3618,
+        "step": "2026-12-14T01:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 271.53778,
+        "temperature-2m-maximum": 271.5394,
+        "temperature-2m-minimum": 271.33047,
+        "step": "2026-12-14T02:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 271.99048,
+        "temperature-2m-maximum": 271.9923,
+        "temperature-2m-minimum": 271.545,
+        "step": "2026-12-14T03:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 272.31506,
+        "temperature-2m-maximum": 272.31433,
+        "temperature-2m-minimum": 271.99475,
+        "step": "2026-12-14T04:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 272.58344,
+        "temperature-2m-maximum": 272.58173,
+        "temperature-2m-minimum": 272.31873,
+        "step": "2026-12-14T05:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 273.32678,
+        "temperature-2m-maximum": 273.32718,
+        "temperature-2m-minimum": 272.58502,
+        "step": "2026-12-14T06:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 273.6134,
+        "temperature-2m-maximum": 273.61453,
+        "temperature-2m-minimum": 273.33292,
+        "step": "2026-12-14T07:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 273.78427,
+        "temperature-2m-maximum": 273.7845,
+        "temperature-2m-minimum": 273.617,
+        "step": "2026-12-14T08:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 274.16913,
+        "temperature-2m-maximum": 274.16974,
+        "temperature-2m-minimum": 273.79007,
+        "step": "2026-12-14T09:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 274.64948,
+        "temperature-2m-maximum": 274.64868,
+        "temperature-2m-minimum": 274.17737,
+        "step": "2026-12-14T10:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 275.02042,
+        "temperature-2m-maximum": 275.02042,
+        "temperature-2m-minimum": 274.65134,
+        "step": "2026-12-14T11:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 275.086,
+        "temperature-2m-maximum": 275.08575,
+        "temperature-2m-minimum": 275.02048,
+        "step": "2026-12-14T12:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 275.17902,
+        "temperature-2m-maximum": 275.17902,
+        "temperature-2m-minimum": 275.0782,
+        "step": "2026-12-14T13:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 275.12622,
+        "temperature-2m-maximum": 275.2022,
+        "temperature-2m-minimum": 275.12622,
+        "step": "2026-12-14T14:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 274.86957,
+        "temperature-2m-maximum": 275.12793,
+        "temperature-2m-minimum": 274.8706,
+        "step": "2026-12-14T15:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 274.9079,
+        "temperature-2m-maximum": 274.90863,
+        "temperature-2m-minimum": 274.83032,
+        "step": "2026-12-14T16:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 275.0671,
+        "temperature-2m-maximum": 275.12976,
+        "temperature-2m-minimum": 274.91217,
+        "step": "2026-12-14T17:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 274.993,
+        "temperature-2m-maximum": 275.06445,
+        "temperature-2m-minimum": 274.84705,
+        "step": "2026-12-14T18:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 275.203,
+        "temperature-2m-maximum": 275.20068,
+        "temperature-2m-minimum": 274.9941,
+        "step": "2026-12-14T19:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 274.9035,
+        "temperature-2m-maximum": 275.23126,
+        "temperature-2m-minimum": 274.90497,
+        "step": "2026-12-14T20:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 274.8122,
+        "temperature-2m-maximum": 274.90106,
+        "temperature-2m-minimum": 274.789,
+        "step": "2026-12-14T21:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 275.6682,
+        "temperature-2m-maximum": 275.66742,
+        "temperature-2m-minimum": 274.81247,
+        "step": "2026-12-14T22:00:00.000Z"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12.562736751058935,
+          55.68035305486726
+        ]
+      },
+      "properties": {
+        "temperature-2m": 275.63306,
+        "temperature-2m-maximum": 275.72177,
+        "temperature-2m-minimum": 275.62817,
+        "step": "2026-12-14T23:00:00.000Z"
+      }
+    }
+  ]
+}

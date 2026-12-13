@@ -3,4 +3,7 @@
     <Project Path="src/DMI.Cli/DMI.Cli.csproj" />
     <Project Path="src/DMI.Core/DMI.Core.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DMI.Tests/DMI.Tests.csproj" />
+  </Folder>
 </Solution>

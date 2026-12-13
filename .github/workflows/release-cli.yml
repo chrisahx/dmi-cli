@@ -1,0 +1,79 @@
+name: Release standalone CLI
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-cli-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate version
+        id: version
+        run: |
+          set -euo pipefail
+          version=$(python3 scripts/release.py version "$RELEASE_TAG")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Require LICENSE file
+        run: |
+          test -s LICENSE || { echo 'Add the repository LICENSE before publishing.' >&2; exit 1; }
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet test -c Release --filter "Category!=Live"
+      - run: python3 -B -m unittest discover -s tests -p 'test_*.py' -v
+
+  build:
+    needs: validate
+    uses: ./.github/workflows/build-standalone.yml
+    with:
+      version: ${{ needs.validate.outputs.version }}
+
+  release:
+    needs: [validate, build]
+    runs-on: ubuntu-24.04
+    environment: github-release
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: dmi-cli-*
+          merge-multiple: true
+          path: dist/release
+      - name: Generate checksums and verify asset count
+        run: |
+          python3 scripts/release.py checksums dist/release
+          python3 scripts/release.py verify-cli-assets dist/release --tag "$RELEASE_TAG"
+      - name: Publish CLI release
+        shell: bash
+        run: |
+          set -euo pipefail
+          flags=(--verify-tag --generate-notes --title "DMI CLI $RELEASE_TAG")
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            flags+=(--prerelease --latest=false)
+          else
+            flags+=(--latest)
+          fi
+          gh release create "$RELEASE_TAG" dist/release/*.tar.gz dist/release/*.zip dist/release/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" "${flags[@]}"
