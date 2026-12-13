@@ -35,6 +35,8 @@ public static class CliApplication
             new AnsiConsoleSettings
             {
                 Ansi = machine ? AnsiSupport.No : AnsiSupport.Detect,
+                // CI enrichers can re-enable ANSI even when it was explicitly disabled.
+                Enrichment = new ProfileEnrichment { UseDefaultEnrichers = !machine },
                 Interactive = InteractionSupport.No,
                 Out = new AnsiConsoleOutput(machine ? buffer : stdout),
             }
